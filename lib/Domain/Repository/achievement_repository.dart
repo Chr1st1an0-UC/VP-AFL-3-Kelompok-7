@@ -9,7 +9,7 @@ abstract class AchievementRepository implements Listenable {
   List<Achievement> get unlockedAchievements;
   int get unlockedCount;
   int get totalCount;
-  Achievement? get activeBanner;
+  Achievement? get latestUnlockedBanner;
 
   Achievement? findById(String id);
   bool isUnlocked(String id);
