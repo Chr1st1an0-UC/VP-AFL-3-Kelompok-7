@@ -6,48 +6,40 @@ class Destination {
     required this.name,
     required this.durationHours,
     required this.minEnergy,
+    required this.energyCost,
     required this.minStage,
-    required this.rewardCoins,
-    this.rewardItemId,
-    this.rewardItemQuantity = 0,
-    this.description = '',
+    required this.minCoins,
+    required this.maxCoins,
   });
 
   final String id;
   final String name;
   final int durationHours;
   final int minEnergy;
+  final int energyCost;
   final PetStage minStage;
-  final int rewardCoins;
-  final String? rewardItemId;
-  final int rewardItemQuantity;
-  final String description;
-
-  bool get hasItemReward => rewardItemId != null && rewardItemQuantity > 0;
+  final int minCoins;
+  final int maxCoins;
 
   Destination copyWith({
     String? id,
     String? name,
     int? durationHours,
     int? minEnergy,
+    int? energyCost,
     PetStage? minStage,
-    int? rewardCoins,
-    String? rewardItemId,
-    bool clearRewardItemId = false,
-    int? rewardItemQuantity,
-    String? description,
+    int? minCoins,
+    int? maxCoins,
   }) {
     return Destination(
       id: id ?? this.id,
       name: name ?? this.name,
       durationHours: durationHours ?? this.durationHours,
       minEnergy: minEnergy ?? this.minEnergy,
+      energyCost: energyCost ?? this.energyCost,
       minStage: minStage ?? this.minStage,
-      rewardCoins: rewardCoins ?? this.rewardCoins,
-      rewardItemId:
-          clearRewardItemId ? null : (rewardItemId ?? this.rewardItemId),
-      rewardItemQuantity: rewardItemQuantity ?? this.rewardItemQuantity,
-      description: description ?? this.description,
+      minCoins: minCoins ?? this.minCoins,
+      maxCoins: maxCoins ?? this.maxCoins,
     );
   }
 
@@ -56,32 +48,29 @@ class Destination {
         'name': name,
         'durationHours': durationHours,
         'minEnergy': minEnergy,
+        'energyCost': energyCost,
         'minStage': minStage.name,
-        'rewardCoins': rewardCoins,
-        'rewardItemId': rewardItemId,
-        'rewardItemQuantity': rewardItemQuantity,
-        'description': description,
+        'minCoins': minCoins,
+        'maxCoins': maxCoins,
       };
 
   factory Destination.fromJson(Map<String, dynamic> json) {
-    final stageName = json['minStage'] as String?;
+    final stageName = (json['minStage'] as String?)?.toLowerCase();
     final minStage = PetStage.values.firstWhere(
       (stage) => stage.name == stageName,
       orElse: () => PetStage.bayi,
     );
-    final rewardItemId = json['rewardItemId'] as String?;
-    final rawQty = json['rewardItemQuantity'] as num?;
+    final rawDuration = json['durationHours'] ?? json['duration'];
 
     return Destination(
       id: json['id'] as String,
       name: json['name'] as String,
-      durationHours: (json['durationHours'] as num).toInt(),
+      durationHours: (rawDuration as num).toInt(),
       minEnergy: (json['minEnergy'] as num).toInt(),
+      energyCost: (json['energyCost'] as num).toInt(),
       minStage: minStage,
-      rewardCoins: (json['rewardCoins'] as num).toInt(),
-      rewardItemId: rewardItemId,
-      rewardItemQuantity: rawQty?.toInt() ?? (rewardItemId != null ? 1 : 0),
-      description: json['description'] as String? ?? '',
+      minCoins: (json['minCoins'] as num).toInt(),
+      maxCoins: (json['maxCoins'] as num).toInt(),
     );
   }
 
@@ -94,11 +83,10 @@ class Destination {
           name == other.name &&
           durationHours == other.durationHours &&
           minEnergy == other.minEnergy &&
+          energyCost == other.energyCost &&
           minStage == other.minStage &&
-          rewardCoins == other.rewardCoins &&
-          rewardItemId == other.rewardItemId &&
-          rewardItemQuantity == other.rewardItemQuantity &&
-          description == other.description;
+          minCoins == other.minCoins &&
+          maxCoins == other.maxCoins;
 
   @override
   int get hashCode => Object.hash(
@@ -106,10 +94,9 @@ class Destination {
         name,
         durationHours,
         minEnergy,
+        energyCost,
         minStage,
-        rewardCoins,
-        rewardItemId,
-        rewardItemQuantity,
-        description,
+        minCoins,
+        maxCoins,
       );
 }

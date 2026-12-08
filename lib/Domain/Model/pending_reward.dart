@@ -6,9 +6,6 @@ class PendingReward {
     required this.destinationId,
     required this.destinationName,
     required this.completedHour,
-    required this.coins,
-    this.itemId,
-    this.itemQuantity = 0,
   });
 
   final String id;
@@ -17,11 +14,6 @@ class PendingReward {
   final String destinationId;
   final String destinationName;
   final int completedHour;
-  final int coins;
-  final String? itemId;
-  final int itemQuantity;
-
-  bool get hasItemReward => itemId != null && itemQuantity > 0;
 
   PendingReward copyWith({
     String? id,
@@ -30,10 +22,6 @@ class PendingReward {
     String? destinationId,
     String? destinationName,
     int? completedHour,
-    int? coins,
-    String? itemId,
-    bool clearItemId = false,
-    int? itemQuantity,
   }) {
     return PendingReward(
       id: id ?? this.id,
@@ -42,9 +30,6 @@ class PendingReward {
       destinationId: destinationId ?? this.destinationId,
       destinationName: destinationName ?? this.destinationName,
       completedHour: completedHour ?? this.completedHour,
-      coins: coins ?? this.coins,
-      itemId: clearItemId ? null : (itemId ?? this.itemId),
-      itemQuantity: itemQuantity ?? this.itemQuantity,
     );
   }
 
@@ -55,15 +40,9 @@ class PendingReward {
         'destinationId': destinationId,
         'destinationName': destinationName,
         'completedHour': completedHour,
-        'coins': coins,
-        'itemId': itemId,
-        'itemQuantity': itemQuantity,
       };
 
   factory PendingReward.fromJson(Map<String, dynamic> json) {
-    final itemId = json['itemId'] as String?;
-    final rawQty = json['itemQuantity'] as num?;
-
     return PendingReward(
       id: json['id'] as String,
       petId: json['petId'] as String,
@@ -71,9 +50,6 @@ class PendingReward {
       destinationId: json['destinationId'] as String,
       destinationName: json['destinationName'] as String,
       completedHour: (json['completedHour'] as num).toInt(),
-      coins: (json['coins'] as num).toInt(),
-      itemId: itemId,
-      itemQuantity: rawQty?.toInt() ?? (itemId != null ? 1 : 0),
     );
   }
 
@@ -87,10 +63,7 @@ class PendingReward {
           petName == other.petName &&
           destinationId == other.destinationId &&
           destinationName == other.destinationName &&
-          completedHour == other.completedHour &&
-          coins == other.coins &&
-          itemId == other.itemId &&
-          itemQuantity == other.itemQuantity;
+          completedHour == other.completedHour;
 
   @override
   int get hashCode => Object.hash(
@@ -100,8 +73,5 @@ class PendingReward {
         destinationId,
         destinationName,
         completedHour,
-        coins,
-        itemId,
-        itemQuantity,
       );
 }
