@@ -13,7 +13,10 @@ class InventoryItem {
   String get itemId => item.id;
   String get name => item.name;
   int get price => item.price;
-  int get sellPrice => (item.price * ShopRules.sellPriceRatio).floor();
+  int get sellPrice => ShopRules.sellPriceFor(
+        itemId: item.id,
+        purchasePrice: item.price,
+      );
 
   InventoryItem copyWith({
     ShopItem? item,
