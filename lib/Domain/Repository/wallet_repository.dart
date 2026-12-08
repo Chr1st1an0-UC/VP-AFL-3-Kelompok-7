@@ -4,6 +4,7 @@ import '../Model/wallet_transaction.dart';
 abstract class WalletRepository implements Listenable {
   Future<void> load();
   int get balance;
+  bool get isBusy;
   List<WalletTransaction> get transactions;
   List<WalletTransaction> get recentTransactions;
 
