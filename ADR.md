@@ -1,9 +1,32 @@
-ADR-1: Kontrak Antar-Modul Melalui Abstract Repository dan Use-Case
+## ADR-1: Kontrak Antar-Modul Melalui Abstract Repository dan Use-Case
 Author: Revaline
 
-.
-.
-.
+**Context:** Pada Modul A (Pets & Time) harus berinteraksi dengan Modul B (Shop & Wallet) dan Modul C (Expeditions & Achievements) tanpa saling bergantung pada implementasi konkret. Contohnya: `FeedPetUseCase` mengurangi stok di inventory (FR-PET-05, FR-PET-06), `PlayPetUseCase` dan `AdvanceTimeUseCase` mencatat transaksi koin serta mengecek status ekspedisi (FR-PET-03, FR-WKT-02, FR-WKT-04, FR-EKS-04), sementara Modul B dan C perlu membaca data pet dan jam/hari simulasi milik Modul A (NFR-ARS-05, NFR-ARS-06, NFR-ARS-07).
+
+**Decision:** Setiap modul hanya mengekspos dan bergantung pada kelas abstrak (`abstract class`) di lapisan Domain. Modul A menyediakan kontrak `PetRepository` dan `GameClockRepository` (yang mengimplementasikan `Listenable`) beserta implementasinya `PetRepositoryImpl` dan `GameClockRepositoryImpl`. Untuk mengakses Modul B dan C, seluruh use-case Modul A (`FeedPetUseCase`, `PlayPetUseCase`, `AdvanceTimeUseCase`, `AdoptPetUseCase`) hanya mengimpor kontrak abstrak `InventoryRepository`, `WalletRepository`, `ExpeditionRepository`, dan `AchievementTracker`, lalu seluruh singleton dirakit di satu titik (`dependencies.dart`).
+
+**Rationale:** Mengikuti prinsip *Dependency Inversion* dan *Single Source of Truth* pada Flutter *Guide to app architecture* (bagian Data & Domain layer) serta aturan *Repository Pattern* di *Flutter Design Patterns and Best Practices* (Bab 6–7): lapisan Domain tidak boleh bergantung pada detail implementasi Data/Storage, dan logika lintas-repository harus berada di Use-Case (NFR-ARS-01, NFR-ARS-05, NFR-ARS-06).
+
+**Rejected alternative:** Mengimpor class implementasi konkret (seperti `PetRepositoryImpl` atau `WalletRepositoryImpl`) atau memanggil repository lain langsung dari dalam repository. Opsi ini ditolak karena melanggar NFR-ARS-05 dan NFR-ARS-06, menciptakan ketergantungan erat antar-anggota, serta menyulitkan pembuatan *fake repository* untuk unit test (NFR-TST-01).
+
+**Consequences:** Biaya awalnya tim harus menyepakati signature metode kontrak sejak awal (dan sementara memakai stub sebelum modul lain selesai). Keuntungannya, Modul A dapat dikembangkan, dijalankan, dan diuji dengan *fake repository* secara terpisah tanpa menunggu Modul B/C selesai, serta perubahan penyimpanan di `Data/` tidak merusak modul lain.
+
+## ADR-2: Pembagian Implementasi Group Twist TW-02 (Dragon) dan TW-07 (Medicine Stock)
+Author: Revaline
+
+**Context:** Kelompok mendapatkan dua aturan twist dari Appendix A: **TW-02 (Dragon)** yang mengubah efek tidur menjadi Energy +25 dan Hunger +8 per jam, serta **TW-07 (Medicine stock)** yang membatasi pembelian Obat maksimal 2 per hari dengan penolakan `"Stok Obat habis"`. Sesuai Appendix A dan NFR-ARS-10, kelompok harus menentukan kelas mana yang mengimplementasikan masing-masing twist dan memastikan angka aturan tidak tersebar di banyak tempat.
+
+**Decision:**
+1. **TW-02 (Dragon)** diimplementasikan di Modul A pada `GameRules` (`sleepEnergyGainPerHour = 25`, `sleepHungerPerHour = 8`) dan dieksekusi di `AdvanceTimeUseCase._applyHourlyStats` saat pet berstatus `sleeping`.
+2. **TW-07 (Medicine stock)** diimplementasikan di Modul B (`ShopRepository` / `ShopRepositoryImpl`, `BuyItemUseCase`, dan `ShopViewModel`) karena validasinya terjadi pada alur pembelian toko (FR-TKO-03), dengan membaca `day` dari kontrak `GameClockRepository` milik Modul A untuk mendeteksi pergantian hari.
+
+**Rationale:** Mengacu pada prinsip *Separation of Concerns* dalam Flutter *Guide to app architecture* dan *Flutter Design Patterns and Best Practices* (Bab 6–7): setiap aturan bisnis diletakkan pada pemilik datanya (*single owner*, NFR-ARS-07) dan konstanta aturan didefinisikan satu kali (NFR-ARS-10) agar perubahan nilai cukup menyentuh satu baris.
+
+**Rejected alternative:** Menaruh logika pembatasan beli Obat (TW-07) di `GameClockRepository` Modul A atau memindahkan konstanta efek tidur (TW-02) langsung sebagai angka literal di `PetViewModel`. Opsi ini ditolak karena `GameClockRepository` tidak memiliki data transaksi toko (melanggar NFR-ARS-07), sedangkan menaruh aturan di ViewModel melanggar NFR-ARS-01 dan NFR-ARS-10.
+
+**Consequences:** Modul A hanya perlu menyediakan getter `day` yang akurat di `GameClockRepository`, sehingga tidak terbebani state stok harian toko. Namun konsekuensinya, Modul B harus ikut menyimpan hitungan pembelian Obat harian di `StorageService` agar batas TW-07 tetap bertahan saat aplikasi ditutup (NFR-DAT-01), dan unit test Modul A pada TC-07 menyesuaikan angka Energy/Hunger sesuai TW-02.
+
+ini adr yang dri sy
 
 
 Architecture Decision Record (ADR) — Modul B: Shop, Inventory, & Wallet (PiaraKu)
