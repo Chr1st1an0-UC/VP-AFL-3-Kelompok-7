@@ -11,11 +11,13 @@ class BuyItemUseCase {
     required ShopItem item,
     required int quantity,
     required int hour,
+    int? day,
   }) {
     return _shopRepository.purchaseItem(
       item: item,
       quantity: quantity,
       hour: hour,
+      day: day,
     );
   }
 }

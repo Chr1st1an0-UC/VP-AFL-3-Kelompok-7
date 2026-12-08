@@ -7,6 +7,7 @@ abstract class ShopRepository {
     required ShopItem item,
     required int quantity,
     required int hour,
+    int? day,
   });
   Future<int> sellItem({
     required InventoryItemSellTarget target,
