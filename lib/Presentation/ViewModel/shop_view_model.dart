@@ -37,6 +37,8 @@ class ShopViewModel extends ChangeNotifier {
   bool _isSubmitting = false;
   String? _feedbackMessage;
   bool _isError = false;
+  int? _trackedDay;
+  int _boughtMedicineToday = 0;
 
   List<ShopItem> get catalog => List.unmodifiable(_catalog);
   List<InventoryItem> get inventoryItems => _inventoryRepository.items;
@@ -49,6 +51,16 @@ class ShopViewModel extends ChangeNotifier {
 
   void _onExternalChanged() {
     notifyListeners();
+  }
+
+  bool _isMedicine(ShopItem item) =>
+      item.id == 'obat' || item.type == 'medicine' || item.isMedicine;
+
+  void _syncMedicineDay(int effectiveDay) {
+    if (_trackedDay != effectiveDay) {
+      _trackedDay = effectiveDay;
+      _boughtMedicineToday = 0;
+    }
   }
 
   Future<void> init() async {
@@ -75,12 +87,24 @@ class ShopViewModel extends ChangeNotifier {
     required ShopItem item,
     required int quantity,
     required int hour,
+    int? day,
   }) async {
     if (_isSubmitting || _shopRepository.isPurchasing) return false;
     if (quantity <= 0) return false;
 
     await _inventoryRepository.load();
     await _walletRepository.load();
+
+    final effectiveDay = day ?? ShopRules.dayFromHour(hour);
+    if (_isMedicine(item)) {
+      _syncMedicineDay(effectiveDay);
+      if (_boughtMedicineToday + quantity > ShopRules.maxDailyMedicinePurchases) {
+        _feedbackMessage = ShopRules.medicineOutOfStockMessage;
+        _isError = true;
+        notifyListeners();
+        return false;
+      }
+    }
 
     final validationError = _inventoryRepository.validateAddItem(
       item,
@@ -103,7 +127,12 @@ class ShopViewModel extends ChangeNotifier {
         item: item,
         quantity: quantity,
         hour: hour,
+        day: effectiveDay,
       );
+      if (_isMedicine(item)) {
+        _syncMedicineDay(effectiveDay);
+        _boughtMedicineToday += quantity;
+      }
       _feedbackMessage = ShopRules.purchaseDescription(item.name, quantity);
       _isError = false;
       return true;
