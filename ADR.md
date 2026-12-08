@@ -26,8 +26,6 @@ Author: Revaline
 
 **Consequences:** Modul A hanya perlu menyediakan getter `day` yang akurat di `GameClockRepository`, sehingga tidak terbebani state stok harian toko. Namun konsekuensinya, Modul B harus ikut menyimpan hitungan pembelian Obat harian di `StorageService` agar batas TW-07 tetap bertahan saat aplikasi ditutup (NFR-DAT-01), dan unit test Modul A pada TC-07 menyesuaikan angka Energy/Hunger sesuai TW-02.
 
-ini adr yang dri sy
-
 
 Architecture Decision Record (ADR) — Modul B: Shop, Inventory, & Wallet (PiaraKu)
 Author : Angelinn Gozal
@@ -122,3 +120,30 @@ Keterbatasan & Hal yang Perlu Diperhatikan (Negatif / Risiko)
 Sinkronisasi Hari (day) Antar-Modul: Karena TW-07 mengizinkan day bersifat opsional (dengan fallback hour ~/ 24), modul pemanggil utama (game loop / time controller) sebaiknya selalu mengirimkan parameter day yang konsisten agar tidak terjadi perbedaan definisi pergantian hari.
 
 Penyimpanan JSON Lokal: Penggunaan serialisasi JSON melalui StorageService sangat memadai untuk skala data game lokal (maxRecentTransactions = 20, kapasitas tas 10), namun seluruh daftar transaksi tetap disimpan di memori untuk menghitung total saldo sehingga perlu dijaga agar tidak terjadi penulisan berulang yang tidak perlu di luar mutasi transaksi.
+
+
+## ADR-9: Evaluasi Pencapaian Lintas Modul melalui `AchievementTracker` dan Banner Global UI-07
+Author: Christiano Waliliong
+
+**Context:** Sesuai FR-PCP-01, FR-PCP-02, dan FR-PCP-03, keenam pencapaian (*Sahabat Pertama*, *Dokter Hewan*, *Penjelajah*, *Keluarga Besar*, *Tumbuh Dewasa*, dan *Juragan*) harus dievaluasi secara otomatis dan segera dari event modul mana pun (Modul A, Modul B, maupun Modul C) tanpa memandang layar mana yang sedang aktif, sekaligus menampilkan banner notifikasi (UI-07) di layar aktif saat pencapaian baru terbuka. Di sisi lain, NFR-ARS-05 dan NFR-ARS-07 melarang repository saling mengenal atau saling mengimpor satu sama lain.
+
+**Decision:** Logika evaluasi seluruh 6 pencapaian dipusatkan di kelas `AchievementTracker` pada lapisan Domain (`lib/Domain/use_case/achievement_tracker.dart`) dengan *constructor injection* hanya berupa kontrak abstrak (`AchievementRepository`, `WalletRepository`, `PetRepository`, `ExpeditionRepository`, dan `GameClockRepository`). Saat suatu pencapaian baru terbuka, `AchievementTracker` mencatat transaksi `"Pencapaian: <title>"` melalui `WalletRepository` dan langsung mengevaluasi ulang *Juragan*. Sementara itu, `AchievementRepositoryImpl` menyimpan jam unlock ke `StorageService` dan memancarkan state `latestUnlockedBanner` (beserta `dismissBanner()`) melalui `ChangeNotifier` agar dapat diamati oleh `AchievementViewModel` dan ditampilkan oleh widget `AchievementBanner` (UI-07) pada shell/header global maupun `AchievementScreen` (UI-06).
+
+**Rationale:** Mengikuti prinsip *Separation of Concerns* dan *Single Source of Truth* pada Flutter *Guide to app architecture* serta pola MVVM dan *Use-Case / Coordinator* lintas-repository pada Orlova, Kadah & Blasco (*Flutter Design Patterns and Best Practices*, Bab 6–7), di mana aturan bisnis lintas domain ditempatkan pada lapisan Domain dan state UI diturunkan dari satu sumber kebenaran yang reaktif.
+
+**Rejected alternative:** Mengecek kondisi pencapaian secara langsung di masing-masing ViewModel atau Screen (misalnya mengecek *Juragan* di `ShopViewModel`/`WalletViewModel` atau mengecek *Tumbuh Dewasa* di `PetViewModel`/`AchievementScreen`). Opsi ini ditolak karena menyebarkan aturan bisnis ke banyak kelas, rawan duplikasi serta ketidakonsistenan hadiah koin, dan berisiko gagal terpicu apabila layar `AchievementScreen` sedang tidak dibuka.
+
+**Consequences:** Use-case lintas modul (seperti `ClaimRewardUseCase`, `FeedPetUseCase`, `PlayPetUseCase`, `AdoptPetUseCase`, dan `AdvanceTimeUseCase`) perlu menerima `AchievementTracker` melalui constructor saat perakitan dependensi. Namun sebagai keuntungannya, seluruh aturan pencapaian terpusat di satu tempat, mudah diuji secara terisolasi menggunakan *fake repository* (NFR-TST-01), bebas ketergantungan antar-repository, dan banner UI-07 selalu konsisten di layar aktif mana pun.
+
+## ADR-10: Guard Anti Double-Claim pada `ExpeditionViewModel` dan Pemetaan Error `ExpeditionService`
+Author: Christiano Waliliong
+
+**Context:** Sesuai SVC-02, FR-EKS-01, dan FR-EKS-05, `ExpeditionService` memiliki simulasi latensi 1 detik dan dapat gagal (`Exception('expedition_unavailable')` saat `fetchDestinations()` dan `Exception('reward_failed')` saat `claimReward(destinationId)`). NFR-UX-01 mewajibkan tombol **Claim** dinonaktifkan (*disabled*) dengan indikator loading selama proses klaim berlangsung serta mencegah klaim ganda meskipun ditekan berulang kali, reward harus tetap berstatus *pending* bila server gagal, dan NFR-ARS-09 melarang exception mentah dari lapisan Data bocor hingga ke View.
+
+**Decision:** `ClaimRewardUseCase` memanggil `ExpeditionRepository.claimRewardFromServer(destinationId)`, menangkap seluruh exception dari `ExpeditionService`, dan memetakannya menjadi `ActionResult.rejected('Gagal mengambil hadiah, coba lagi')` tanpa menghapus `PendingReward` maupun menambah `totalClaimedCount`. Pada lapisan Presentation, `ExpeditionViewModel` menyimpan set guard `_claimingRewardIds` (terekspos melalui `isClaiming(rewardId)`) untuk langsung menolak klik ulang per `rewardId` selama klaim masih berjalan, serta mengelola state loading/error `fetchDestinations()` (`isLoadingDestinations`, `destinationsError`, dan `retryLoadDestinations()`) yang dirender oleh `ExpeditionScreen` (UI-05) sebagai tombol **Claim** nonaktif + loading, tombol **Retry**, dan pesan penolakan via `SnackBar`.
+
+**Rationale:** Mengacu pada prinsip *Unidirectional Data Flow* dan *UI State handling* dalam Flutter *Guide to app architecture* & *Architecture case study*, di mana ViewModel bertanggung jawab penuh mengoordinasikan aksi asinkron, menjaga state in-flight, dan mengonversi error domain/data menjadi UI state yang aman bagi View.
+
+**Rejected alternative:** Menangani status loading tombol hanya dengan `setState` lokal di `ExpeditionScreen` dan menangkap exception `ExpeditionService` langsung di dalam widget. Opsi ini ditolak karena melanggar NFR-ARS-02 dan NFR-ARS-09 (View tidak boleh mengenal detail exception service/data), tetap rentan terhadap *race condition* pada skenario double-tap cepat (TC-19), serta tidak dapat diverifikasi melalui unit test ViewModel/Use-Case.
+
+**Consequences:** `ExpeditionViewModel.claimReward` memerlukan blok `try/finally` untuk memastikan `rewardId` selalu dibersihkan dari `_claimingRewardIds` baik saat klaim sukses maupun gagal agar tombol tidak terkunci permanen. Keuntungannya, klaim ganda mustahil terjadi, `PendingReward` aman saat server gagal, dan seluruh skenario sukses maupun error dapat diuji secara deterministik menggunakan `ExpeditionService(failureRate: 0.0 / 1.0, random: Random(seed))` (NFR-TST-02).
