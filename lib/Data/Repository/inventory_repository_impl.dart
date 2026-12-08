@@ -13,6 +13,7 @@ class InventoryRepositoryImpl extends ChangeNotifier
       : _storageService = storageService;
 
   static const String _storageKey = 'piaraku_inventory_v1';
+  static const String _vitaminDayKey = 'piaraku_last_vitamin_day_v1';
   static const ShopItem _initialBiskuit = ShopItem(
     id: 'biskuit',
     name: 'Biskuit',
@@ -24,6 +25,7 @@ class InventoryRepositoryImpl extends ChangeNotifier
   final StorageService _storageService;
   List<InventoryItem> _items = const [];
   bool _loaded = false;
+  int? _lastVitaminDay;
 
   @override
   List<InventoryItem> get items => List.unmodifiable(_items);
@@ -48,6 +50,22 @@ class InventoryRepositoryImpl extends ChangeNotifier
       quantityOf(itemId) >= minQuantity;
 
   @override
+  bool canAddItem(ShopItem item, {int quantity = 1}) =>
+      validateAddItem(item, quantity: quantity) == null;
+
+  @override
+  String? validateAddItem(ShopItem item, {int quantity = 1}) {
+    if (quantity <= 0) return null;
+    if (totalItemCount + quantity > ShopRules.maxInventoryCapacity) {
+      return ShopRules.bagFullMessage;
+    }
+    if (item.isToy && (quantity > ShopRules.maxToyQuantity || hasBall)) {
+      return ShopRules.maxBallMessage;
+    }
+    return null;
+  }
+
+  @override
   Future<void> load() async {
     if (_loaded) return;
     final raw = await _storageService.read(_storageKey);
@@ -69,6 +87,12 @@ class InventoryRepositoryImpl extends ChangeNotifier
           )
           .toList();
     }
+
+    final rawDay = await _storageService.read(_vitaminDayKey);
+    if (rawDay != null && rawDay.isNotEmpty) {
+      _lastVitaminDay = int.tryParse(rawDay);
+    }
+
     _loaded = true;
     notifyListeners();
   }
@@ -77,11 +101,9 @@ class InventoryRepositoryImpl extends ChangeNotifier
   Future<void> addItem(ShopItem item, {int quantity = 1}) async {
     if (quantity <= 0) return;
     await load();
-    if (totalItemCount + quantity > ShopRules.maxInventoryCapacity) {
-      throw StateError('Tas penuh');
-    }
-    if (item.isToy && (quantity > ShopRules.maxToyQuantity || hasBall)) {
-      throw StateError('Bola maksimal 1');
+    final errorMessage = validateAddItem(item, quantity: quantity);
+    if (errorMessage != null) {
+      throw StateError(errorMessage);
     }
     _items = _mergeItem(_items, item, quantity);
     await _persist();
@@ -89,18 +111,33 @@ class InventoryRepositoryImpl extends ChangeNotifier
   }
 
   @override
-  Future<void> consumeItem(String itemId, {int quantity = 1}) async {
+  Future<void> consumeItem(
+    String itemId, {
+    int quantity = 1,
+    int? day,
+  }) async {
     if (quantity <= 0) return;
     await load();
     final idx = _items.indexWhere((e) => e.itemId == itemId);
     if (idx < 0 || _items[idx].quantity < quantity) {
-      throw StateError('Barang habis');
+      throw StateError(ShopRules.outOfStockMessage);
     }
-    if (_items[idx].item.isToy) {
+
+    final targetItem = _items[idx].item;
+    if (targetItem.isVitamin && day != null && _lastVitaminDay == day) {
+      throw StateError(ShopRules.vitaminAlreadyGivenMessage);
+    }
+
+    if (targetItem.isToy) {
       notifyListeners();
       return;
     }
+
     _items = _reduceItem(_items, idx, quantity);
+    if (targetItem.isVitamin && day != null) {
+      _lastVitaminDay = day;
+      await _storageService.write(_vitaminDayKey, day.toString());
+    }
     await _persist();
     notifyListeners();
   }
