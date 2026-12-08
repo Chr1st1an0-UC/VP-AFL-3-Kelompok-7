@@ -19,18 +19,55 @@ class PetFeedback {
   final bool isError;
 }
 
+enum FeedItemCategory { food, medicine, supplement }
+
+enum PetHealthStatus { sakit, lapar, lelah, sehat }
+
+enum PetGrowthStage { bayi, remaja, dewasa }
+
 class FeedInventoryItem {
   const FeedInventoryItem({
     required this.itemId,
     required this.displayName,
     required this.count,
-    required this.type,
+    required this.category,
   });
 
   final String itemId;
   final String displayName;
   final int count;
-  final ItemType type;
+  final FeedItemCategory category;
+}
+
+class PetUiModel {
+  const PetUiModel({
+    required this.id,
+    required this.name,
+    required this.hunger,
+    required this.happiness,
+    required this.energy,
+    required this.age,
+    required this.carePoints,
+    required this.status,
+    required this.stage,
+    required this.onExpedition,
+    this.expeditionEndHour,
+  });
+
+  final String id;
+  final String name;
+  final int hunger;
+  final int happiness;
+  final int energy;
+  final int age;
+  final int carePoints;
+  final PetHealthStatus status;
+  final PetGrowthStage stage;
+  final bool onExpedition;
+  final int? expeditionEndHour;
+}
+
+
 class PetViewModel extends ChangeNotifier {
   PetViewModel({
     required PetRepository petRepository,
@@ -76,8 +113,13 @@ class PetViewModel extends ChangeNotifier {
   bool get isInitialized => _isInitialized;
   bool get isBusy => _isBusy;
 
-  List<Pet> get pets => _petRepository.pets;
-  Pet? get selectedPet => _petRepository.selectedPet;
+  List<PetUiModel> get pets => _petRepository.pets.map(_toUiModel).toList();
+
+  PetUiModel? get selectedPet {
+    final pet = _petRepository.selectedPet;
+    return pet == null ? null : _toUiModel(pet);
+  }
+
   String? get selectedPetId => _petRepository.selectedPetId;
   bool get hasPets => _petRepository.pets.isNotEmpty;
 
@@ -86,22 +128,6 @@ class PetViewModel extends ChangeNotifier {
   int get coins => _walletRepository.balance;
 
   bool get hasBall => _inventoryRepository.countOf(GameRules.ballId) > 0;
-
-  bool isPetOnExpedition(String petId) =>
-      _expeditionRepository.isOnExpedition(petId);
-
-  int? petExpeditionEndHour(String petId) =>
-      _expeditionRepository.endHourOf(petId);
-
-  bool get isSelectedPetOnExpedition {
-    final pet = selectedPet;
-    return pet != null && _expeditionRepository.isOnExpedition(pet.id);
-  }
-
-  int? get selectedPetExpeditionEndHour {
-    final pet = selectedPet;
-    return pet == null ? null : _expeditionRepository.endHourOf(pet.id);
-  }
 
   List<FeedInventoryItem> get availableFeedItems {
     final result = <FeedInventoryItem>[];
@@ -114,7 +140,12 @@ class PetViewModel extends ChangeNotifier {
           itemId: entry.key,
           displayName: GameRules.itemDisplayNames[entry.key] ?? entry.key,
           count: entry.value,
-          type: effect.type,
+          category: switch (effect.type) {
+            ItemType.food => FeedItemCategory.food,
+            ItemType.medicine => FeedItemCategory.medicine,
+            ItemType.supplement => FeedItemCategory.supplement,
+            ItemType.toy => FeedItemCategory.food,
+          },
         ),
       );
     }
@@ -166,7 +197,7 @@ class PetViewModel extends ChangeNotifier {
   }
 
   Future<void> feed(String itemId) async {
-    final pet = selectedPet;
+    final pet = _petRepository.selectedPet;
     if (pet == null) {
       _pushError(PetMessages.petNotFound);
       return;
@@ -182,7 +213,7 @@ class PetViewModel extends ChangeNotifier {
   }
 
   Future<void> play() async {
-    final pet = selectedPet;
+    final pet = _petRepository.selectedPet;
     if (pet == null) {
       _pushError(PetMessages.petNotFound);
       return;
@@ -194,7 +225,7 @@ class PetViewModel extends ChangeNotifier {
   }
 
   Future<void> sleep() async {
-    final pet = selectedPet;
+    final pet = _petRepository.selectedPet;
     if (pet == null) {
       _pushError(PetMessages.petNotFound);
       return;
@@ -211,6 +242,29 @@ class PetViewModel extends ChangeNotifier {
       _recordResult(result);
     });
   }
+
+  PetUiModel _toUiModel(Pet pet) => PetUiModel(
+        id: pet.id,
+        name: pet.name,
+        hunger: pet.hunger,
+        happiness: pet.happiness,
+        energy: pet.energy,
+        age: pet.age,
+        carePoints: pet.carePoints,
+        status: switch (pet.status) {
+          PetStatus.sakit => PetHealthStatus.sakit,
+          PetStatus.lapar => PetHealthStatus.lapar,
+          PetStatus.lelah => PetHealthStatus.lelah,
+          PetStatus.sehat => PetHealthStatus.sehat,
+        },
+        stage: switch (pet.stage) {
+          PetStage.bayi => PetGrowthStage.bayi,
+          PetStage.remaja => PetGrowthStage.remaja,
+          PetStage.dewasa => PetGrowthStage.dewasa,
+        },
+        onExpedition: _expeditionRepository.isOnExpedition(pet.id),
+        expeditionEndHour: _expeditionRepository.endHourOf(pet.id),
+      );
 
   Future<void> _runBusy(Future<void> Function() action) async {
     if (_isBusy) return;
@@ -258,5 +312,4 @@ class PetViewModel extends ChangeNotifier {
     _expeditionRepository.removeListener(_onDependencyChanged);
     super.dispose();
   }
-}
 }
