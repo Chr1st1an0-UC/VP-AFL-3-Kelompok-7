@@ -10,8 +10,14 @@ abstract class InventoryRepository implements Listenable {
 
   int quantityOf(String itemId);
   bool hasItem(String itemId, {int minQuantity = 1});
+  bool canAddItem(ShopItem item, {int quantity = 1});
+  String? validateAddItem(ShopItem item, {int quantity = 1});
 
   Future<void> addItem(ShopItem item, {int quantity = 1});
-  Future<void> consumeItem(String itemId, {int quantity = 1});
+  Future<void> consumeItem(
+    String itemId, {
+    int quantity = 1,
+    int? day,
+  });
   Future<void> replaceAll(List<InventoryItem> newItems);
 }
