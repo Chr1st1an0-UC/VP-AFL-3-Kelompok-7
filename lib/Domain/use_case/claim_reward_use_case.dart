@@ -1,12 +1,12 @@
 import '../Model/claimed_reward_data.dart';
 import '../Model/shop_item.dart';
-import '../Repository/assumed_contracts.dart' show AchievementTracker;
 import '../Repository/expedition_repository.dart';
 import '../Repository/game_clock_repository.dart';
 import '../Repository/inventory_repository.dart';
 import '../Repository/wallet_repository.dart';
 import '../action_result.dart';
 import '../shop_rules.dart';
+import 'achievement_tracker.dart';
 
 class ClaimRewardUseCase {
   ClaimRewardUseCase({
