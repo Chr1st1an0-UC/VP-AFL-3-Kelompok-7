@@ -158,7 +158,7 @@ class ExpeditionRepositoryImpl extends ChangeNotifier
   }
 
   @override
-  Future<ClaimedRewardData> claimReward(String destinationId) async {
+  Future<ClaimedRewardData> claimRewardFromServer(String destinationId) async {
     final raw = await _expeditionService.claimReward(destinationId);
     return ClaimedRewardData.fromJson(raw);
   }

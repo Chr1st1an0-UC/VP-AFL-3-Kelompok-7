@@ -29,7 +29,7 @@ abstract class ExpeditionRepository implements Listenable {
     required String? Function(String petId) petNameLookup,
   });
 
-  Future<ClaimedRewardData> claimReward(String destinationId);
+  Future<ClaimedRewardData> claimRewardFromServer(String destinationId);
 
   Future<PendingReward?> removePendingReward(
     String rewardId, {
