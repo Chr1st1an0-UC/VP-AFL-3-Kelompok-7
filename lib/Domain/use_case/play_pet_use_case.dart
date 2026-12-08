@@ -42,10 +42,8 @@ class PlayPetUseCase {
     if (pet.energy < GameRules.playMinEnergy) {
       return ActionResult.rejected(PetMessages.tooTired);
     }
-
-    // Bola berlaku untuk semua pet selama dimiliki.
     final hasBall = _inventoryRepository.countOf(GameRules.ballId) > 0;
-    final coins = _coinsFor(pet.stage); // stage SEBELUM CP bertambah
+    final coins = _coinsFor(pet.stage);
 
     final played = pet.copyWith(
       happiness: pet.happiness +
@@ -64,7 +62,6 @@ class PlayPetUseCase {
       description: GameRules.playDescription,
     );
 
-    // CP bertambah, jadi Tumbuh Dewasa perlu dievaluasi (FR-PCP-02).
     await _achievementTracker.evaluate();
     return ActionResult.success();
   }
