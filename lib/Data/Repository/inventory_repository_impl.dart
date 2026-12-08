@@ -1,0 +1,153 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import '../../Domain/Model/inventory_item.dart';
+import '../../Domain/Model/shop_item.dart';
+import '../../Domain/Repository/inventory_repository.dart';
+import '../../Domain/shop_rules.dart';
+import '../Mapper/inventory_item_mapper.dart';
+import '../Service/storage_service.dart';
+
+class InventoryRepositoryImpl extends ChangeNotifier
+    implements InventoryRepository {
+  InventoryRepositoryImpl({required StorageService storageService})
+      : _storageService = storageService;
+
+  static const String _storageKey = 'piaraku_inventory_v1';
+  static const ShopItem _initialBiskuit = ShopItem(
+    id: 'biskuit',
+    name: 'Biskuit',
+    price: 10,
+    type: 'food',
+    hungerEffect: 15,
+  );
+
+  final StorageService _storageService;
+  List<InventoryItem> _items = const [];
+  bool _loaded = false;
+
+  @override
+  List<InventoryItem> get items => List.unmodifiable(_items);
+
+  @override
+  int get totalItemCount =>
+      _items.fold<int>(0, (sum, entry) => sum + entry.quantity);
+
+  @override
+  bool get hasBall => quantityOf('bola') >= ShopRules.maxToyQuantity;
+
+  @override
+  int quantityOf(String itemId) {
+    for (final entry in _items) {
+      if (entry.itemId == itemId) return entry.quantity;
+    }
+    return 0;
+  }
+
+  @override
+  bool hasItem(String itemId, {int minQuantity = 1}) =>
+      quantityOf(itemId) >= minQuantity;
+
+  @override
+  Future<void> load() async {
+    if (_loaded) return;
+    final raw = await _storageService.read(_storageKey);
+    if (raw == null || raw.isEmpty) {
+      _items = const [
+        InventoryItem(
+          item: _initialBiskuit,
+          quantity: ShopRules.initialBiscuitCount,
+        ),
+      ];
+      await _persist();
+    } else {
+      final list = jsonDecode(raw) as List<dynamic>;
+      _items = list
+          .map(
+            (e) => InventoryItemMapper.fromMap(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList();
+    }
+    _loaded = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> addItem(ShopItem item, {int quantity = 1}) async {
+    if (quantity <= 0) return;
+    await load();
+    if (totalItemCount + quantity > ShopRules.maxInventoryCapacity) {
+      throw StateError('Tas penuh');
+    }
+    if (item.isToy && (quantity > ShopRules.maxToyQuantity || hasBall)) {
+      throw StateError('Bola maksimal 1');
+    }
+    _items = _mergeItem(_items, item, quantity);
+    await _persist();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> consumeItem(String itemId, {int quantity = 1}) async {
+    if (quantity <= 0) return;
+    await load();
+    final idx = _items.indexWhere((e) => e.itemId == itemId);
+    if (idx < 0 || _items[idx].quantity < quantity) {
+      throw StateError('Barang habis');
+    }
+    if (_items[idx].item.isToy) {
+      notifyListeners();
+      return;
+    }
+    _items = _reduceItem(_items, idx, quantity);
+    await _persist();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> replaceAll(List<InventoryItem> newItems) async {
+    _items = List<InventoryItem>.from(newItems);
+    _loaded = true;
+    await _persist();
+    notifyListeners();
+  }
+
+  List<InventoryItem> _mergeItem(
+    List<InventoryItem> current,
+    ShopItem item,
+    int quantity,
+  ) {
+    final next = List<InventoryItem>.from(current);
+    final idx = next.indexWhere((e) => e.itemId == item.id);
+    if (idx >= 0) {
+      next[idx] = next[idx].copyWith(
+        item: item,
+        quantity: next[idx].quantity + quantity,
+      );
+    } else {
+      next.add(InventoryItem(item: item, quantity: quantity));
+    }
+    return next;
+  }
+
+  List<InventoryItem> _reduceItem(
+    List<InventoryItem> current,
+    int index,
+    int quantity,
+  ) {
+    final next = List<InventoryItem>.from(current);
+    final nextQty = next[index].quantity - quantity;
+    if (nextQty <= 0) {
+      next.removeAt(index);
+    } else {
+      next[index] = next[index].copyWith(quantity: nextQty);
+    }
+    return next;
+  }
+
+  Future<void> _persist() async {
+    final payload = _items.map(InventoryItemMapper.toMap).toList(growable: false);
+    await _storageService.write(_storageKey, jsonEncode(payload));
+  }
+}
