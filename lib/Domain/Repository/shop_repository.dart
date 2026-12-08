@@ -18,7 +18,7 @@ abstract class ShopRepository {
 class InventoryItemSellTarget {
   const InventoryItemSellTarget({
     required this.item,
-    required this.quantity = 1,
+    this.quantity = 1,
   });
 
   final ShopItem item;
