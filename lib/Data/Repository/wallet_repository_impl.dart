@@ -15,6 +15,7 @@ class WalletRepositoryImpl extends ChangeNotifier implements WalletRepository {
   final StorageService _storageService;
   List<WalletTransaction> _transactions = const [];
   bool _loaded = false;
+  bool _inFlight = false;
   int _seq = 0;
 
   @override
@@ -22,6 +23,9 @@ class WalletRepositoryImpl extends ChangeNotifier implements WalletRepository {
     final sum = _transactions.fold<int>(0, (acc, tx) => acc + tx.amount);
     return ShopRules.initialCoins + sum;
   }
+
+  @override
+  bool get isBusy => _inFlight;
 
   @override
   List<WalletTransaction> get transactions => List.unmodifiable(_transactions);
@@ -58,21 +62,30 @@ class WalletRepositoryImpl extends ChangeNotifier implements WalletRepository {
     required int amount,
     required String description,
   }) async {
-    await load();
-    if (balance + amount < 0) {
-      throw StateError('Koin tidak cukup');
-    }
-
-    _seq += 1;
-    final tx = WalletTransaction(
-      id: 'tx_${hour}_$_seq',
-      hour: hour,
-      amount: amount,
-      description: description,
-    );
-    _transactions = [..._transactions, tx];
-    await _persist();
+    if (_inFlight) return;
+    _inFlight = true;
     notifyListeners();
+
+    try {
+      await load();
+      if (balance + amount < 0) {
+        throw StateError(ShopRules.insufficientCoinsMessage);
+      }
+
+      _seq += 1;
+      final tx = WalletTransaction(
+        id: 'tx_${hour}_$_seq',
+        hour: hour,
+        amount: amount,
+        description: description,
+      );
+      _transactions = [..._transactions, tx];
+      await _persist();
+      notifyListeners();
+    } finally {
+      _inFlight = false;
+      notifyListeners();
+    }
   }
 
   @override
