@@ -1,5 +1,3 @@
-
-
 enum ItemType { food, medicine, supplement, toy }
 class ItemEffect {
   const ItemEffect(
@@ -66,6 +64,20 @@ static const int playCoinsBaby = 3;
 static const int playCoinsTeen = 5;
 static const int playCoinsAdult = 8;
 static const String playDescription = 'Main';
+
+  static const int adoptCost = 150;
+  static const String adoptDescriptionPrefix = 'Adopsi';
+
+  static const int playHappinessGain = 15;
+  static const int playBolaHappinessGain = 25;
+  static const int playEnergyCost = 10;
+  static const int playHungerGain = 5;
+  static const int playMinEnergy = 15;
+  static const int playCarePointsGain = 1;
+  static const int playCoinsBaby = 3;
+  static const int playCoinsTeen = 5;
+  static const int playCoinsAdult = 8;
+  static const String playDescription = 'Main';
 
   static const int adoptCost = 150;
   static const String adoptDescriptionPrefix = 'Adopsi';
