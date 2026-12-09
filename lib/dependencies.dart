@@ -98,8 +98,6 @@ class AppDependencies {
         WalletRepositoryImpl(storageService: storage);
     final ShopRepository shopRepository = ShopRepositoryImpl(
       shopService: shopService,
-      inventoryRepository: inventoryRepository,
-      walletRepository: walletRepository,
       storageService: storage,
     );
     final ExpeditionRepository expeditionRepository = ExpeditionRepositoryImpl(
@@ -131,8 +129,15 @@ class AppDependencies {
     );
 
     // Module B Use-Cases.
-    final buyItemUseCase = BuyItemUseCase(shopRepository: shopRepository);
-    final sellItemUseCase = SellItemUseCase(shopRepository: shopRepository);
+    final buyItemUseCase = BuyItemUseCase(
+      shopRepository: shopRepository,
+      inventoryRepository: inventoryRepository,
+      walletRepository: walletRepository,
+    );
+    final sellItemUseCase = SellItemUseCase(
+      inventoryRepository: inventoryRepository,
+      walletRepository: walletRepository,
+    );
 
     // Bridge kontrak sementara Module A -> single-instance repository asli
     // (tanpa mengubah file Module A / Module B).
