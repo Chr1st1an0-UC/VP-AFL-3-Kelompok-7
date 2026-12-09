@@ -6,21 +6,10 @@ abstract class ShopRepository {
   Future<void> purchaseItem({
     required ShopItem item,
     required int quantity,
-    required int hour,
-    int? day,
   });
-  Future<int> sellItem({
-    required InventoryItemSellTarget target,
-    required int hour,
+  Future<int> medicineCountForDay(int day);
+  Future<void> recordMedicinePurchase({
+    required int day,
+    required int quantity,
   });
-}
-
-class InventoryItemSellTarget {
-  const InventoryItemSellTarget({
-    required this.item,
-    this.quantity = 1,
-  });
-
-  final ShopItem item;
-  final int quantity;
 }

@@ -13,20 +13,19 @@ abstract final class ShopRules {
   static const String maxBallMessage = 'Bola maksimal 1';
   static const String medicineOutOfStockMessage = 'Stok Obat habis';
   static const String outOfStockMessage = 'Barang habis';
-  static const String vitaminAlreadyGivenMessage = 'Sudah minum vitamin hari ini';
+  static const String vitaminAlreadyGivenMessage =
+      'Sudah minum vitamin hari ini';
   static const String insufficientCoinsMessage = 'Koin tidak cukup';
+  static const String invalidQuantityMessage = 'Jumlah harus 1-5';
 
   static int dayFromHour(int hour) {
-    if (hour <= 0) return 0;
-    return hour ~/ 24;
+    return (hour ~/ 24) + 1;
   }
 
   static int sellPriceFor({
     required String itemId,
     required int purchasePrice,
   }) {
-    if (itemId == 'ikan') return 12;
-    if (itemId == 'biskuit') return 5;
     return (purchasePrice * 0.5).floor();
   }
 

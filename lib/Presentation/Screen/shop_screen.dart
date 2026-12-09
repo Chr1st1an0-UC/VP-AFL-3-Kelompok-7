@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../Domain/Model/shop_item.dart';
 import '../ViewModel/shop_view_model.dart';
 
@@ -19,10 +20,46 @@ class ShopScreen extends StatefulWidget {
 }
 
 class _ShopScreenState extends State<ShopScreen> {
+  final Map<String, int> _quantities = {};
+
+  int _quantityFor(ShopItem item) => _quantities[item.id] ?? 1;
+
+  String _effectText(ShopItem item) {
+    if (item.isFood) {
+      return 'Efek: Lapar −${item.hungerEffect ?? 0}';
+    }
+    if (item.isMedicine) {
+      return 'Efek: Lapar −${item.hungerEffect ?? 30}, '
+          'Senang +${item.happinessEffect ?? 30}';
+    }
+    if (item.isVitamin) {
+      return 'Efek: Energi +${item.energyEffect ?? 40}';
+    }
+    if (item.isToy) {
+      return 'Efek: Bermain +25 Senang';
+    }
+    return 'Efek item';
+  }
+
+  void _showFeedback(String message, {required bool isError}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+      ),
+    );
+  }
+
+  Future<void> _loadCatalog() async {
+    await widget.viewModel.init();
+    if (!mounted || !widget.viewModel.hasCatalogError) return;
+    _showFeedback(widget.viewModel.feedbackMessage!, isError: true);
+  }
+
   @override
   void initState() {
     super.initState();
-    widget.viewModel.init();
+    _loadCatalog();
   }
 
   @override
@@ -39,16 +76,11 @@ class _ShopScreenState extends State<ShopScreen> {
             actions: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Chip(
-                  label: Text('Coins: ${vm.balance}'),
+                child: ActionChip(
+                  label: Text('Coins: ${vm.balance} • Hour $hour'),
+                  onPressed: widget.onOpenWallet,
                 ),
               ),
-              if (widget.onOpenWallet != null)
-                IconButton(
-                  onPressed: widget.onOpenWallet,
-                  icon: const Icon(Icons.account_balance_wallet),
-                  tooltip: 'Wallet',
-                ),
             ],
           ),
           body: Column(
@@ -94,38 +126,66 @@ class _ShopScreenState extends State<ShopScreen> {
                             (ShopItem item) => Card(
                               child: ListTile(
                                 title: Text(item.name),
-                                subtitle: Text('Harga: ${item.price} koin'),
+                                subtitle: Text(
+                                  'Harga: ${item.price} koin\n${_effectText(item)}',
+                                ),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    DropdownButton<int>(
+                                      value: _quantityFor(item),
+                                      items: List.generate(
+                                        5,
+                                        (index) => DropdownMenuItem(
+                                          value: index + 1,
+                                          child: Text('${index + 1}'),
+                                        ),
+                                      ),
+                                      onChanged: vm.isSubmitting
+                                          ? null
+                                          : (value) {
+                                              if (value != null) {
+                                                setState(() {
+                                                  _quantities[item.id] = value;
+                                                });
+                                              }
+                                            },
+                                    ),
+                                    const SizedBox(width: 6),
                                     ElevatedButton(
                                       onPressed: vm.isSubmitting
                                           ? null
-                                          : () => vm.buyItem(
+                                          : () async {
+                                              await vm.buyItem(
                                                 item: item,
-                                                quantity: 1,
+                                                quantity: _quantityFor(item),
                                                 hour: hour,
-                                              ),
-                                      child: const Text('Beli ×1'),
+                                              );
+                                              if (!mounted ||
+                                                  vm.feedbackMessage == null) {
+                                                return;
+                                              }
+                                              _showFeedback(
+                                                vm.feedbackMessage!,
+                                                isError: vm.isError,
+                                              );
+                                            },
+                                      child: const Text('Beli'),
                                     ),
-                                    if (!item.isToy) ...[
-                                      const SizedBox(width: 6),
-                                      OutlinedButton(
-                                        onPressed: vm.isSubmitting
-                                            ? null
-                                            : () => vm.buyItem(
-                                                  item: item,
-                                                  quantity: 3,
-                                                  hour: hour,
-                                                ),
-                                        child: const Text('Beli ×3'),
-                                      ),
-                                    ],
                                   ],
                                 ),
                               ),
                             ),
                           ),
+                          if (vm.hasCatalogError)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: OutlinedButton.icon(
+                                onPressed: vm.isLoading ? null : _loadCatalog,
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Coba Lagi'),
+                              ),
+                            ),
                           const SizedBox(height: 16),
                           const Text(
                             'Tas (Jual Item)',
@@ -138,16 +198,30 @@ class _ShopScreenState extends State<ShopScreen> {
                           ...vm.inventoryItems.map(
                             (entry) => Card(
                               child: ListTile(
-                                title: Text('${entry.name} (×${entry.quantity})'),
-                                subtitle: Text('Jual: +${entry.sellPrice} koin'),
+                                title: Text(
+                                  '${entry.name} (×${entry.quantity})',
+                                ),
+                                subtitle: Text(
+                                  'Jual: +${entry.sellPrice} koin',
+                                ),
                                 trailing: ElevatedButton(
                                   onPressed: vm.isSubmitting
                                       ? null
-                                      : () => vm.sellItem(
+                                      : () async {
+                                          await vm.sellItem(
                                             item: entry.item,
                                             quantity: 1,
                                             hour: hour,
-                                          ),
+                                          );
+                                          if (!mounted ||
+                                              vm.feedbackMessage == null) {
+                                            return;
+                                          }
+                                          _showFeedback(
+                                            vm.feedbackMessage!,
+                                            isError: vm.isError,
+                                          );
+                                        },
                                   child: const Text('Jual 1'),
                                 ),
                               ),
