@@ -5,9 +5,11 @@ class WalletScreen extends StatefulWidget {
   const WalletScreen({
     super.key,
     required this.viewModel,
+    this.currentHourProvider,
   });
 
   final WalletViewModel viewModel;
+  final int Function()? currentHourProvider;
 
   @override
   State<WalletScreen> createState() => _WalletScreenState();
@@ -31,6 +33,17 @@ class _WalletScreenState extends State<WalletScreen> {
         return Scaffold(
           appBar: AppBar(
             title: const Text('Wallet'),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Chip(
+                  label: Text(
+                    'Koin ${vm.balance} • Hour '
+                    '${widget.currentHourProvider?.call() ?? 0}',
+                  ),
+                ),
+              ),
+            ],
           ),
           body: vm.isLoading
               ? const Center(child: CircularProgressIndicator())
