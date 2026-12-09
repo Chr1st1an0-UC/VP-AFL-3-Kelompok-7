@@ -7,7 +7,7 @@ class ShopService {
   final double failureRate;
   final Random _random;
 
-  Future<List>> fetchCatalog() async {
+  Future<List<Map<String, dynamic>>> fetchCatalog() async {
     await Future.delayed(const Duration(seconds: 1));
     if (_random.nextDouble() < failureRate) {
       throw Exception('shop_unavailable');
