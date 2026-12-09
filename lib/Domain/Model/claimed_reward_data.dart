@@ -28,7 +28,7 @@ class ClaimedRewardData {
   factory ClaimedRewardData.fromJson(Map<String, dynamic> json) {
     return ClaimedRewardData(
       coins: (json['coins'] as num).toInt(),
-      itemId: json['itemId'] as String?,
+      itemId: (json['item'] ?? json['itemId']) as String?,
     );
   }
 

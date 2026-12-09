@@ -60,8 +60,7 @@ class Destination {
       (stage) => stage.name == stageName,
       orElse: () => PetStage.bayi,
     );
-    final rawDuration = json['durationHours'] ?? json['duration'];
-
+    final rawDuration = json['hours'] ?? json['durationHours'] ?? json['duration'];
     return Destination(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -69,8 +68,8 @@ class Destination {
       minEnergy: (json['minEnergy'] as num).toInt(),
       energyCost: (json['energyCost'] as num).toInt(),
       minStage: minStage,
-      minCoins: (json['minCoins'] as num).toInt(),
-      maxCoins: (json['maxCoins'] as num).toInt(),
+      minCoins: ((json['coinMin'] ?? json['minCoins']) as num).toInt(),
+      maxCoins: ((json['coinMax'] ?? json['maxCoins']) as num).toInt(),
     );
   }
 
