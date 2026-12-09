@@ -1,8 +1,7 @@
 import 'dart:convert';
+
 import '../../Domain/Model/shop_item.dart';
-import '../../Domain/Repository/inventory_repository.dart';
 import '../../Domain/Repository/shop_repository.dart';
-import '../../Domain/Repository/wallet_repository.dart';
 import '../../Domain/shop_rules.dart';
 import '../Mapper/shop_item_mapper.dart';
 import '../Service/shop_service.dart';
@@ -11,19 +10,13 @@ import '../Service/storage_service.dart';
 class ShopRepositoryImpl implements ShopRepository {
   ShopRepositoryImpl({
     required ShopService shopService,
-    required InventoryRepository inventoryRepository,
-    required WalletRepository walletRepository,
     StorageService? storageService,
-  })  : _shopService = shopService,
-        _inventoryRepository = inventoryRepository,
-        _walletRepository = walletRepository,
-        _storageService = storageService;
+  }) : _shopService = shopService,
+       _storageService = storageService;
 
   static const String _medicineLogKey = 'piaraku_medicine_daily_v1';
 
   final ShopService _shopService;
-  final InventoryRepository _inventoryRepository;
-  final WalletRepository _walletRepository;
   final StorageService? _storageService;
 
   bool _inFlight = false;
@@ -69,58 +62,20 @@ class ShopRepositoryImpl implements ShopRepository {
     }
   }
 
-  bool _isMedicine(ShopItem item) =>
-      item.id == 'obat' || item.type == 'medicine' || item.isMedicine;
-
   @override
   Future<void> purchaseItem({
     required ShopItem item,
     required int quantity,
-    required int hour,
-    int? day,
   }) async {
-    if (_inFlight) return;
-    if (quantity <= 0) return;
-
-    await _inventoryRepository.load();
-    await _walletRepository.load();
-
-    final effectiveDay = day ?? ShopRules.dayFromHour(hour);
-    if (_isMedicine(item)) {
-      await _ensureMedicineLogLoaded(effectiveDay);
-      if (_boughtMedicineToday + quantity > ShopRules.maxDailyMedicinePurchases) {
-        throw StateError(ShopRules.medicineOutOfStockMessage);
-      }
+    if (_inFlight) {
+      throw StateError(ShopRules.shopBusyMessage);
     }
-
-    final validationError = _inventoryRepository.validateAddItem(
-      item,
-      quantity: quantity,
-    );
-    if (validationError != null) {
-      throw StateError(validationError);
+    if (quantity < 1 || quantity > 5) {
+      throw StateError(ShopRules.invalidQuantityMessage);
     }
-
-    final totalCost = item.price * quantity;
-    if (_walletRepository.balance < totalCost) {
-      throw StateError(ShopRules.insufficientCoinsMessage);
-    }
-
     _inFlight = true;
     try {
       await _shopService.purchase(item.id, quantity);
-      await _walletRepository.recordTransaction(
-        hour: hour,
-        amount: -totalCost,
-        description: ShopRules.purchaseDescription(item.name, quantity),
-      );
-      await _inventoryRepository.addItem(item, quantity: quantity);
-
-      if (_isMedicine(item)) {
-        await _saveMedicineLog(effectiveDay, _boughtMedicineToday + quantity);
-      }
-    } on StateError {
-      rethrow;
     } catch (_) {
       throw StateError(ShopRules.shopBusyMessage);
     } finally {
@@ -129,43 +84,17 @@ class ShopRepositoryImpl implements ShopRepository {
   }
 
   @override
-  Future<int> sellItem({
-    required InventoryItemSellTarget target,
-    required int hour,
+  Future<int> medicineCountForDay(int day) async {
+    await _ensureMedicineLogLoaded(day);
+    return _boughtMedicineToday;
+  }
+
+  @override
+  Future<void> recordMedicinePurchase({
+    required int day,
+    required int quantity,
   }) async {
-    if (_inFlight) return 0;
-    if (target.quantity <= 0) return 0;
-
-    await _inventoryRepository.load();
-    await _walletRepository.load();
-
-    if (!_inventoryRepository.hasItem(
-      target.item.id,
-      minQuantity: target.quantity,
-    )) {
-      throw StateError(ShopRules.outOfStockMessage);
-    }
-
-    final unitSellPrice = ShopRules.sellPriceFor(
-      itemId: target.item.id,
-      purchasePrice: target.item.price,
-    );
-    final earnedCoins = unitSellPrice * target.quantity;
-
-    _inFlight = true;
-    try {
-      await _inventoryRepository.consumeItem(
-        target.item.id,
-        quantity: target.quantity,
-      );
-      await _walletRepository.recordTransaction(
-        hour: hour,
-        amount: earnedCoins,
-        description: ShopRules.sellDescription(target.item.name),
-      );
-      return earnedCoins;
-    } finally {
-      _inFlight = false;
-    }
+    await _ensureMedicineLogLoaded(day);
+    await _saveMedicineLog(day, _boughtMedicineToday + quantity);
   }
 }
